@@ -1,0 +1,1315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Forge — AI operations for construction firms</title>
+<meta name="description" content="Forge connects to your PM platform, generates automated project reports, drafts change orders, and accelerates bid estimation. SOC 2-ready, white-labeled." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: { 950: '#0a0a0b', 900: '#0d0f12', 800: '#12161b', 700: '#1a1f26' },
+          spark: { DEFAULT: '#00BFFF', deep: '#0ea5e9', dim: '#0891b2', glow: 'rgba(0,191,255,0.15)' },
+          mute: { DEFAULT: '#8a8a8a', dim: '#5a5d63', line: 'rgba(255,255,255,0.08)' }
+        },
+        fontFamily: {
+          serif: ['"Instrument Serif"', 'ui-serif', 'serif'],
+          sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+        }
+      }
+    }
+  };
+</script>
+
+<style>
+  html { scroll-behavior: smooth; }
+  body {
+    background: #0a0a0b;
+    color: #e6e6e6;
+    font-family: Inter, ui-sans-serif, system-ui;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Blueprint grid background */
+  .grid-bg {
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 56px 56px;
+    background-position: -1px -1px;
+  }
+  .grid-bg-dense {
+    background-image:
+      linear-gradient(rgba(0,191,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,191,255,0.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Spark accent text */
+  .text-spark { color: #00BFFF; }
+  .border-spark { border-color: #00BFFF; }
+  .bg-spark { background-color: #00BFFF; }
+
+  /* Subtle glow on hover for accent elements */
+  .glow-hover { transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s ease; }
+  .glow-hover:hover { box-shadow: 0 0 0 1px rgba(0,191,255,0.4), 0 0 32px rgba(0,191,255,0.12); border-color: rgba(0,191,255,0.4); }
+
+  /* Headline serif */
+  .headline { font-family: 'Instrument Serif', serif; font-weight: 400; letter-spacing: -0.01em; line-height: 1.0; }
+  .headline em { font-style: italic; color: #00BFFF; }
+
+  /* Mono accents */
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Section number tag */
+  .sec-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: #00BFFF;
+    text-transform: uppercase;
+  }
+
+  /* Reveal animation */
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* Animated data line in arch diagram */
+  @keyframes flow {
+    0% { stroke-dashoffset: 100; }
+    100% { stroke-dashoffset: 0; }
+  }
+  .data-line { stroke-dasharray: 6 6; animation: flow 2.5s linear infinite; }
+
+  @keyframes pulse-ring {
+    0% { transform: scale(1); opacity: 0.5; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+  .pulse-ring { animation: pulse-ring 2.4s ease-out infinite; transform-origin: center; }
+
+  /* Dashboard mock chrome */
+  .dash-chrome { background: linear-gradient(180deg, rgba(0,191,255,0.06), transparent 30%); }
+
+  /* Tab buttons */
+  .tab-btn { transition: color 0.2s ease, background 0.2s ease; }
+  .tab-btn[aria-selected="true"] { color: #00BFFF; }
+  .tab-btn[aria-selected="true"] .tab-num { background: rgba(0,191,255,0.15); border-color: rgba(0,191,255,0.45); color: #00BFFF; }
+  .tab-indicator { position: absolute; bottom: 0; left: 0; height: 1px; background: #00BFFF; transition: transform 0.35s ease, width 0.35s ease; }
+
+  /* Progress bar fill */
+  .bar-fill { transition: width 0.8s cubic-bezier(0.25, 1, 0.5, 1); }
+
+  /* Marquee for integrations on mobile */
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  /* Status pills */
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-family: 'JetBrains Mono', monospace; border: 1px solid; }
+  .pill-live { background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.3); color: #4ade80; }
+  .pill-warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.3); color: #fbbf24; }
+  .pill-risk { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.3); color: #f87171; }
+  .pill-info { background: rgba(0,191,255,0.08); border-color: rgba(0,191,255,0.3); color: #00BFFF; }
+  .pill-mute { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.12); color: #8a8a8a; }
+
+  /* Card */
+  .card { background: #0d0f12; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; }
+
+  /* Subtle scrollbar */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0,191,255,0.3); }
+
+  /* No-select on UI chrome */
+  .no-select { -webkit-user-select: none; user-select: none; }
+
+  /* Hairline */
+  .hr-line { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent); }
+
+  /* Hover glow on integration cards */
+  .int-card:hover .int-logo-bg { background: rgba(0,191,255,0.1); }
+
+  /* Workflow panel transition */
+  .wf-panel { opacity: 0; transform: translateY(8px); pointer-events: none; position: absolute; inset: 0; transition: opacity 0.35s ease, transform 0.35s ease; }
+  .wf-panel.active { opacity: 1; transform: none; pointer-events: auto; position: relative; }
+
+  /* Dashboard view transition */
+  .dash-view { display: none; }
+  .dash-view.active { display: block; animation: fade-up 0.35s ease; }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* Cursor blink */
+  @keyframes blink { 50% { opacity: 0; } }
+  .cursor { display: inline-block; width: 9px; height: 18px; background: #00BFFF; vertical-align: -3px; margin-left: 3px; animation: blink 1s steps(1) infinite; }
+
+  /* Subtle radial glow behind hero */
+  .hero-glow {
+    background: radial-gradient(ellipse 80% 50% at 50% 30%, rgba(0,191,255,0.12), transparent 70%);
+    pointer-events: none;
+  }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- ====================== NAV ====================== -->
+<nav class="fixed top-0 inset-x-0 z-50 backdrop-blur-md bg-ink-950/70 border-b border-mute-line">
+  <div class="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
+    <a href="#top" class="flex items-center gap-2 no-select">
+      <!-- Forge logomark: anvil-inspired geometric mark -->
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path d="M3 8 L21 8 L18 14 L6 14 Z" stroke="#00BFFF" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M10 14 L10 20 M14 14 L14 20 M7 20 L17 20" stroke="#00BFFF" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="12" cy="11" r="1.2" fill="#00BFFF"/>
+      </svg>
+      <span class="font-serif text-xl tracking-tight">Forge</span>
+      <span class="mono text-[10px] text-mute-dim ml-1 mt-1 hidden sm:inline">v0.1 · preview</span>
+    </a>
+    <div class="hidden md:flex items-center gap-7 text-sm text-mute">
+      <a href="#platform" class="hover:text-white transition">Platform</a>
+      <a href="#integrations" class="hover:text-white transition">Integrations</a>
+      <a href="#workflows" class="hover:text-white transition">Workflows</a>
+      <a href="#dashboard" class="hover:text-white transition">Dashboard</a>
+      <a href="#security" class="hover:text-white transition">Security</a>
+    </div>
+    <a href="#dashboard" class="text-sm border border-spark text-spark px-3 py-1.5 rounded glow-hover mono">
+      See it live &rarr;
+    </a>
+  </div>
+</nav>
+
+<!-- ====================== HERO ====================== -->
+<section id="top" class="relative pt-32 pb-24 sm:pt-40 sm:pb-32 overflow-hidden">
+  <div class="absolute inset-0 grid-bg"></div>
+  <div class="absolute inset-0 hero-glow"></div>
+
+  <div class="relative max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-8 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">01 / OVERVIEW</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+      <span class="mono text-[11px] text-mute-dim">AI OPS · CONSTRUCTION</span>
+    </div>
+
+    <h1 class="headline text-5xl sm:text-7xl md:text-8xl max-w-5xl reveal">
+      Construction runs on chaos.<br />
+      We <em>forge</em> the order.
+    </h1>
+
+    <p class="mt-10 max-w-2xl text-lg text-mute leading-relaxed reveal">
+      Forge plugs into Procore, Buildertrend, and Autodesk Construction Cloud — then quietly handles
+      your reporting, change orders, and bid estimation in the background. Your PMs stop chasing
+      spreadsheets. You stop missing deadlines.
+    </p>
+
+    <div class="mt-12 flex flex-wrap items-center gap-4 reveal">
+      <a href="#dashboard" class="bg-spark text-ink-950 font-semibold px-6 py-3 rounded text-sm hover:bg-spark-deep transition">
+        See it live &nbsp;&rarr;
+      </a>
+      <a href="#workflows" class="border border-mute-line text-white px-6 py-3 rounded text-sm hover:border-white transition">
+        How it works
+      </a>
+      <div class="mono text-xs text-mute-dim ml-2 hidden sm:flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+        Onboarding new pilots · Q3 2026
+      </div>
+    </div>
+
+    <!-- Hero terminal-style strip -->
+    <div class="mt-20 max-w-3xl reveal">
+      <div class="card overflow-hidden">
+        <div class="flex items-center gap-2 px-4 py-2.5 border-b border-mute-line">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500/60"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-yellow-500/60"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-green-500/60"></span>
+          <span class="mono text-xs text-mute-dim ml-3">forge / weekly-report.log</span>
+        </div>
+        <div class="p-5 mono text-[13px] leading-relaxed">
+          <div class="text-mute-dim">[Mon 07:00:00] booting weekly report run...</div>
+          <div class="text-mute-dim">[Mon 07:00:02] pulling Procore: <span class="text-spark">12 active projects</span></div>
+          <div class="text-mute-dim">[Mon 07:00:04] reconciling budgets vs. forecast...</div>
+          <div class="text-mute-dim">[Mon 07:00:11] <span class="text-yellow-400">!</span> variance flagged: Hillcrest Office Tower (<span class="text-yellow-400">+13.2%</span>)</div>
+          <div class="text-mute-dim">[Mon 07:00:14] drafting executive summary via Claude...</div>
+          <div class="text-mute-dim">[Mon 07:00:21] report sent to <span class="text-white">3 recipients</span> · 1.2s render</div>
+          <div class="text-green-400">[Mon 07:00:22] ✓ done. next run: Mon 2026-06-01<span class="cursor"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== PROBLEM ====================== -->
+<section id="problem" class="relative py-24 border-t border-mute-line">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-6 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">02 / WHY NOW</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+    </div>
+    <h2 class="headline text-4xl sm:text-6xl max-w-3xl reveal">The hidden cost of <em>manual operations</em>.</h2>
+    <p class="mt-6 max-w-2xl text-mute reveal">Construction PMs and estimators lose hours every week to work the software should be doing automatically. We measured it.</p>
+
+    <div class="mt-16 grid grid-cols-1 md:grid-cols-3 gap-4">
+
+      <div class="card p-8 reveal glow-hover">
+        <div class="mono text-xs text-mute-dim mb-3">PM TIME LOSS</div>
+        <div class="headline text-6xl text-spark" data-count="12">0</div>
+        <div class="mono text-sm text-white mt-1">hours / week / PM</div>
+        <p class="text-mute text-sm mt-5 leading-relaxed">Average time a project manager spends manually compiling status reports from PM software, emails, and spreadsheets.</p>
+      </div>
+
+      <div class="card p-8 reveal glow-hover">
+        <div class="mono text-xs text-mute-dim mb-3">CHANGE ORDER LEAKAGE</div>
+        <div class="headline text-6xl text-spark"><span data-count="1">0</span>&thinsp;in&thinsp;<span data-count="3">0</span></div>
+        <div class="mono text-sm text-white mt-1">go untracked past day 10</div>
+        <p class="text-mute text-sm mt-5 leading-relaxed">Scope changes that surface in field notes or emails — but never get formalized into a change order in time to bill.</p>
+      </div>
+
+      <div class="card p-8 reveal glow-hover">
+        <div class="mono text-xs text-mute-dim mb-3">BID PREP CYCLE</div>
+        <div class="headline text-6xl text-spark"><span data-count="5">0</span>&ndash;<span data-count="10">0</span></div>
+        <div class="mono text-sm text-white mt-1">days from plans to estimate</div>
+        <p class="text-mute text-sm mt-5 leading-relaxed">Each bid pulls senior estimators off active jobs for a week or more. Slower bids mean lower win rates.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ====================== PLATFORM / ARCHITECTURE ====================== -->
+<section id="platform" class="relative py-24 border-t border-mute-line grid-bg-dense">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-6 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">03 / PLATFORM</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+    </div>
+    <h2 class="headline text-4xl sm:text-6xl max-w-3xl reveal">One quiet engine. <em>Wired into everything.</em></h2>
+    <p class="mt-6 max-w-2xl text-mute reveal">Forge reads from your existing PM stack, processes it through tuned LLM workflows, and delivers output where your team already works — email, dashboard, Slack.</p>
+
+    <!-- Architecture diagram -->
+    <div class="mt-16 card p-8 sm:p-12 reveal">
+      <div class="flex items-center justify-between mb-8">
+        <div class="mono text-xs text-mute-dim">FORGE · ARCHITECTURE / v0.1</div>
+        <div class="mono text-xs text-spark">LIVE</div>
+      </div>
+
+      <svg viewBox="0 0 900 380" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#00BFFF"/>
+          </marker>
+          <linearGradient id="coreGlow" cx="50%" cy="50%">
+            <stop offset="0%" stop-color="#00BFFF" stop-opacity="0.4"/>
+            <stop offset="100%" stop-color="#00BFFF" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+
+        <!-- LEFT: integrations stack -->
+        <g font-family="JetBrains Mono" font-size="12">
+          <text x="40" y="30" fill="#8a8a8a" font-size="10" letter-spacing="2">SOURCES</text>
+          <g>
+            <rect x="40" y="50" width="180" height="38" rx="4" fill="#12161b" stroke="rgba(255,255,255,0.08)"/>
+            <text x="56" y="74" fill="#e6e6e6">Procore</text>
+            <circle cx="208" cy="69" r="3" fill="#4ade80"/>
+          </g>
+          <g>
+            <rect x="40" y="100" width="180" height="38" rx="4" fill="#12161b" stroke="rgba(255,255,255,0.08)"/>
+            <text x="56" y="124" fill="#e6e6e6">Buildertrend</text>
+            <circle cx="208" cy="119" r="3" fill="#4ade80"/>
+          </g>
+          <g>
+            <rect x="40" y="150" width="180" height="38" rx="4" fill="#12161b" stroke="rgba(255,255,255,0.08)"/>
+            <text x="56" y="174" fill="#e6e6e6">Autodesk ACC</text>
+            <circle cx="208" cy="169" r="3" fill="#4ade80"/>
+          </g>
+          <g>
+            <rect x="40" y="200" width="180" height="38" rx="4" fill="#12161b" stroke="rgba(255,255,255,0.08)"/>
+            <text x="56" y="224" fill="#e6e6e6">Sage 300</text>
+            <circle cx="208" cy="219" r="3" fill="#fbbf24"/>
+          </g>
+          <g>
+            <rect x="40" y="250" width="180" height="38" rx="4" fill="#12161b" stroke="rgba(255,255,255,0.08)"/>
+            <text x="56" y="274" fill="#e6e6e6">Foundation</text>
+            <circle cx="208" cy="269" r="3" fill="#fbbf24"/>
+          </g>
+          <g>
+            <rect x="40" y="300" width="180" height="38" rx="4" fill="#12161b" stroke="rgba(255,255,255,0.08)"/>
+            <text x="56" y="324" fill="#e6e6e6">Excel / CSV</text>
+            <circle cx="208" cy="319" r="3" fill="#4ade80"/>
+          </g>
+        </g>
+
+        <!-- Flow lines to core -->
+        <g stroke="#00BFFF" stroke-width="1.2" fill="none" opacity="0.7">
+          <path class="data-line" d="M220 69 L390 180" marker-end="url(#arrow)"/>
+          <path class="data-line" d="M220 119 L390 185"/>
+          <path class="data-line" d="M220 169 L390 190"/>
+          <path class="data-line" d="M220 219 L390 195"/>
+          <path class="data-line" d="M220 269 L390 200"/>
+          <path class="data-line" d="M220 319 L390 205"/>
+        </g>
+
+        <!-- CORE engine -->
+        <g>
+          <circle cx="470" cy="190" r="80" fill="url(#coreGlow)"/>
+          <circle cx="470" cy="190" r="55" class="pulse-ring" fill="none" stroke="#00BFFF" stroke-width="1" opacity="0.4"/>
+          <rect x="410" y="160" width="120" height="60" rx="6" fill="#0d0f12" stroke="#00BFFF" stroke-width="1.5"/>
+          <text x="470" y="186" text-anchor="middle" fill="#00BFFF" font-family="Instrument Serif" font-size="20">Forge</text>
+          <text x="470" y="206" text-anchor="middle" fill="#8a8a8a" font-family="JetBrains Mono" font-size="10" letter-spacing="2">ENGINE</text>
+        </g>
+
+        <!-- Flow lines from core to outputs -->
+        <g stroke="#00BFFF" stroke-width="1.2" fill="none" opacity="0.7">
+          <path class="data-line" d="M530 175 L680 100" marker-end="url(#arrow)"/>
+          <path class="data-line" d="M530 190 L680 190" marker-end="url(#arrow)"/>
+          <path class="data-line" d="M530 205 L680 280" marker-end="url(#arrow)"/>
+        </g>
+
+        <!-- RIGHT: outputs -->
+        <g font-family="JetBrains Mono" font-size="12">
+          <text x="680" y="30" fill="#8a8a8a" font-size="10" letter-spacing="2">DESTINATIONS</text>
+          <g>
+            <rect x="680" y="80" width="180" height="42" rx="4" fill="#12161b" stroke="rgba(0,191,255,0.3)"/>
+            <text x="696" y="98" fill="#e6e6e6">Dashboard</text>
+            <text x="696" y="114" fill="#5a5d63" font-size="10">white-labeled, per-client</text>
+          </g>
+          <g>
+            <rect x="680" y="170" width="180" height="42" rx="4" fill="#12161b" stroke="rgba(0,191,255,0.3)"/>
+            <text x="696" y="188" fill="#e6e6e6">Email Reports</text>
+            <text x="696" y="204" fill="#5a5d63" font-size="10">scheduled · transactional</text>
+          </g>
+          <g>
+            <rect x="680" y="260" width="180" height="42" rx="4" fill="#12161b" stroke="rgba(0,191,255,0.3)"/>
+            <text x="696" y="278" fill="#e6e6e6">Alerts &amp; Slack</text>
+            <text x="696" y="294" fill="#5a5d63" font-size="10">real-time variance + risk</text>
+          </g>
+        </g>
+
+      </svg>
+
+      <div class="hr-line my-8"></div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-xs">
+        <div><div class="text-mute-dim mono mb-1">RUNTIME</div><div class="text-white">AWS · us-east-1</div></div>
+        <div><div class="text-mute-dim mono mb-1">LLM</div><div class="text-white">Claude (Bedrock)</div></div>
+        <div><div class="text-mute-dim mono mb-1">ISOLATION</div><div class="text-white">Per-tenant KMS + schema</div></div>
+        <div><div class="text-mute-dim mono mb-1">COMPLIANCE</div><div class="text-white">SOC 2 (in progress)</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== INTEGRATIONS ====================== -->
+<section id="integrations" class="relative py-24 border-t border-mute-line">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-6 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">04 / INTEGRATIONS</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+    </div>
+    <h2 class="headline text-4xl sm:text-6xl max-w-3xl reveal">We meet your stack <em>where it is.</em></h2>
+    <p class="mt-6 max-w-2xl text-mute reveal">Production-ready connectors to the platforms your firm already runs on. Each integration is bi-directional where the source supports it — read project state, write back reports and alerts.</p>
+
+    <div class="mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+      <!-- Procore -->
+      <div class="card p-6 reveal glow-hover int-card cursor-pointer">
+        <div class="flex items-start justify-between mb-5">
+          <div class="int-logo-bg w-12 h-12 rounded flex items-center justify-center bg-white/5 transition">
+            <span class="font-serif text-2xl text-spark">P</span>
+          </div>
+          <span class="pill pill-live">● LIVE</span>
+        </div>
+        <div class="font-serif text-2xl mb-1">Procore</div>
+        <div class="mono text-xs text-mute-dim mb-4">REST API · OAuth 2.0</div>
+        <p class="text-sm text-mute leading-relaxed mb-4">Reads project data, budgets, RFIs, submittals, and daily logs. Writes back status reports, variance alerts, and auto-drafted change orders.</p>
+        <div class="flex gap-2 flex-wrap">
+          <span class="pill pill-info">READ</span>
+          <span class="pill pill-info">WRITE</span>
+          <span class="pill pill-info">WEBHOOKS</span>
+        </div>
+      </div>
+
+      <!-- Buildertrend -->
+      <div class="card p-6 reveal glow-hover int-card cursor-pointer">
+        <div class="flex items-start justify-between mb-5">
+          <div class="int-logo-bg w-12 h-12 rounded flex items-center justify-center bg-white/5 transition">
+            <span class="font-serif text-2xl text-spark">B</span>
+          </div>
+          <span class="pill pill-live">● LIVE</span>
+        </div>
+        <div class="font-serif text-2xl mb-1">Buildertrend</div>
+        <div class="mono text-xs text-mute-dim mb-4">REST API · OAuth 2.0</div>
+        <p class="text-sm text-mute leading-relaxed mb-4">Full project sync — jobs, schedules, change orders, daily logs, and selections. Writes reports back to the project feed your team already reviews.</p>
+        <div class="flex gap-2 flex-wrap">
+          <span class="pill pill-info">READ</span>
+          <span class="pill pill-info">WRITE</span>
+          <span class="pill pill-info">WEBHOOKS</span>
+        </div>
+      </div>
+
+      <!-- Autodesk Construction Cloud -->
+      <div class="card p-6 reveal glow-hover int-card cursor-pointer">
+        <div class="flex items-start justify-between mb-5">
+          <div class="int-logo-bg w-12 h-12 rounded flex items-center justify-center bg-white/5 transition">
+            <span class="font-serif text-2xl text-spark">A</span>
+          </div>
+          <span class="pill pill-live">● LIVE</span>
+        </div>
+        <div class="font-serif text-2xl mb-1">Autodesk ACC</div>
+        <div class="mono text-xs text-mute-dim mb-4">Forge / APS · 3-legged OAuth</div>
+        <p class="text-sm text-mute leading-relaxed mb-4">Pulls project structure, cost data, RFIs, and issues from Build, Cost Management, and BIM 360. Syncs Forge dashboards in near real-time.</p>
+        <div class="flex gap-2 flex-wrap">
+          <span class="pill pill-info">READ</span>
+          <span class="pill pill-info">WRITE</span>
+          <span class="pill pill-mute">BIM-AWARE</span>
+        </div>
+      </div>
+
+      <!-- Sage 300 -->
+      <div class="card p-6 reveal glow-hover int-card cursor-pointer">
+        <div class="flex items-start justify-between mb-5">
+          <div class="int-logo-bg w-12 h-12 rounded flex items-center justify-center bg-white/5 transition">
+            <span class="font-serif text-2xl text-spark">S</span>
+          </div>
+          <span class="pill pill-warn">● BETA</span>
+        </div>
+        <div class="font-serif text-2xl mb-1">Sage 300 Construction</div>
+        <div class="mono text-xs text-mute-dim mb-4">ODBC bridge · on-prem connector</div>
+        <p class="text-sm text-mute leading-relaxed mb-4">A lightweight on-prem connector reads job costing and budget data and forwards it to Forge. No cloud migration required.</p>
+        <div class="flex gap-2 flex-wrap">
+          <span class="pill pill-info">READ</span>
+          <span class="pill pill-mute">ONE-WAY</span>
+          <span class="pill pill-mute">ON-PREM AGENT</span>
+        </div>
+      </div>
+
+      <!-- Foundation Software -->
+      <div class="card p-6 reveal glow-hover int-card cursor-pointer">
+        <div class="flex items-start justify-between mb-5">
+          <div class="int-logo-bg w-12 h-12 rounded flex items-center justify-center bg-white/5 transition">
+            <span class="font-serif text-2xl text-spark">F</span>
+          </div>
+          <span class="pill pill-warn">● BETA</span>
+        </div>
+        <div class="font-serif text-2xl mb-1">Foundation Software</div>
+        <div class="mono text-xs text-mute-dim mb-4">SQL bridge · scheduled extract</div>
+        <p class="text-sm text-mute leading-relaxed mb-4">Job costing, budget vs. actual, and labor data pulled on a daily cadence. Surfaces in the same unified dashboard as your cloud-native PM tools.</p>
+        <div class="flex gap-2 flex-wrap">
+          <span class="pill pill-info">READ</span>
+          <span class="pill pill-mute">ONE-WAY</span>
+        </div>
+      </div>
+
+      <!-- Excel / CSV -->
+      <div class="card p-6 reveal glow-hover int-card cursor-pointer">
+        <div class="flex items-start justify-between mb-5">
+          <div class="int-logo-bg w-12 h-12 rounded flex items-center justify-center bg-white/5 transition">
+            <span class="font-serif text-2xl text-spark">X</span>
+          </div>
+          <span class="pill pill-live">● LIVE</span>
+        </div>
+        <div class="font-serif text-2xl mb-1">Excel / CSV</div>
+        <div class="mono text-xs text-mute-dim mb-4">Drop-folder · email-in · API</div>
+        <p class="text-sm text-mute leading-relaxed mb-4">For clients not on a PM platform yet — Forge ingests structured spreadsheets via email or shared folder and treats them as a first-class source.</p>
+        <div class="flex gap-2 flex-wrap">
+          <span class="pill pill-info">READ</span>
+          <span class="pill pill-mute">SCHEMA-AWARE</span>
+          <span class="pill pill-mute">NO-CODE</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="mt-10 text-center mono text-xs text-mute-dim reveal">
+      Need a connector not listed here? &nbsp;<span class="text-spark">Custom integrations available on request.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== WORKFLOWS ====================== -->
+<section id="workflows" class="relative py-24 border-t border-mute-line grid-bg">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-6 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">05 / WORKFLOWS</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+    </div>
+    <h2 class="headline text-4xl sm:text-6xl max-w-3xl reveal">Three workflows. <em>Hours back per week.</em></h2>
+    <p class="mt-6 max-w-2xl text-mute reveal">Each Forge workflow runs autonomously on a schedule or trigger — pulling data, calling Claude with tuned prompts, and writing the output exactly where your team expects it.</p>
+
+    <!-- Tabs -->
+    <div class="mt-16 reveal">
+      <div role="tablist" class="relative flex gap-1 border-b border-mute-line overflow-x-auto">
+        <button role="tab" aria-selected="true" aria-controls="wf-1" class="tab-btn flex items-center gap-3 px-5 py-4 text-sm whitespace-nowrap" onclick="selectWorkflow(1)">
+          <span class="tab-num inline-flex w-6 h-6 rounded items-center justify-center mono text-[11px] border border-mute-line text-mute">01</span>
+          <span class="font-medium">Auto-Reporting</span>
+        </button>
+        <button role="tab" aria-selected="false" aria-controls="wf-2" class="tab-btn flex items-center gap-3 px-5 py-4 text-sm whitespace-nowrap" onclick="selectWorkflow(2)">
+          <span class="tab-num inline-flex w-6 h-6 rounded items-center justify-center mono text-[11px] border border-mute-line text-mute">02</span>
+          <span class="font-medium">Bid Estimation</span>
+        </button>
+        <button role="tab" aria-selected="false" aria-controls="wf-3" class="tab-btn flex items-center gap-3 px-5 py-4 text-sm whitespace-nowrap" onclick="selectWorkflow(3)">
+          <span class="tab-num inline-flex w-6 h-6 rounded items-center justify-center mono text-[11px] border border-mute-line text-mute">03</span>
+          <span class="font-medium">Change Order Watch</span>
+        </button>
+        <div id="tab-ind" class="tab-indicator" style="width:0;transform:translateX(0)"></div>
+      </div>
+
+      <!-- Panels container -->
+      <div class="relative mt-10 min-h-[560px]">
+
+        <!-- WF 1 -->
+        <div id="wf-1" class="wf-panel active grid lg:grid-cols-5 gap-8">
+          <div class="lg:col-span-2">
+            <div class="mono text-xs text-spark mb-3">WORKFLOW · 01</div>
+            <h3 class="headline text-4xl mb-5">Project status reports, on autopilot.</h3>
+            <p class="text-mute leading-relaxed mb-6">Every Monday at 7am, Forge pulls live project data, identifies variances, summarizes progress in plain English, and emails the report to the right people. Your PMs stop stitching status updates together by hand.</p>
+            <ul class="space-y-3 text-sm">
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Pull</b> from any connected PM platform on a configurable schedule.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Analyze</b> with a templated Claude prompt tuned for your firm's tone.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Deliver</b> to email + dashboard + Slack at a guaranteed time.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Alert</b> when any line item exceeds a configurable variance threshold (e.g. 10%).</span></li>
+            </ul>
+          </div>
+          <div class="lg:col-span-3">
+            <div class="card overflow-hidden">
+              <div class="flex items-center justify-between px-5 py-3 border-b border-mute-line">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-red-500/60"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-yellow-500/60"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-green-500/60"></span>
+                  <span class="mono text-xs text-mute-dim ml-3">Inbox · Mon 7:00 AM</span>
+                </div>
+                <span class="pill pill-info">✦ Generated by Forge</span>
+              </div>
+              <div class="p-6 sm:p-8">
+                <div class="mono text-[11px] text-mute-dim mb-2">FROM: forge@yourfirm.com</div>
+                <div class="mono text-[11px] text-mute-dim mb-5">SUBJECT: Weekly portfolio status · 2026-05-25 → 2026-05-31</div>
+                <h4 class="font-serif text-2xl mb-4">Portfolio Status — Week 22</h4>
+                <p class="text-sm text-mute leading-relaxed mb-5">Twelve active projects this week. <b class="text-white">Two flagged variances</b> — Hillcrest Office Tower (+13.2% on structural steel) and Riverside Medical Phase II (-8% on schedule). All others tracking within tolerance.</p>
+                <div class="space-y-3">
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs w-32 truncate text-white">Hillcrest Office</span>
+                    <div class="flex-1 h-1.5 rounded bg-white/5 overflow-hidden"><div class="bar-fill h-full bg-red-400" style="width:113%;max-width:100%"></div></div>
+                    <span class="mono text-xs text-red-400 w-14 text-right">+13.2%</span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs w-32 truncate text-white">Riverside Medical</span>
+                    <div class="flex-1 h-1.5 rounded bg-white/5 overflow-hidden"><div class="bar-fill h-full bg-yellow-400" style="width:88%"></div></div>
+                    <span class="mono text-xs text-yellow-400 w-14 text-right">−8.0%</span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs w-32 truncate text-white">Northgate Park</span>
+                    <div class="flex-1 h-1.5 rounded bg-white/5 overflow-hidden"><div class="bar-fill h-full bg-green-400" style="width:62%"></div></div>
+                    <span class="mono text-xs text-green-400 w-14 text-right">on plan</span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs w-32 truncate text-white">Lakeshore Res.</span>
+                    <div class="flex-1 h-1.5 rounded bg-white/5 overflow-hidden"><div class="bar-fill h-full bg-green-400" style="width:41%"></div></div>
+                    <span class="mono text-xs text-green-400 w-14 text-right">on plan</span>
+                  </div>
+                </div>
+                <div class="hr-line my-6"></div>
+                <div class="text-xs text-mute-dim leading-relaxed">Full report attached as PDF. Variance details and recommended actions in the Forge dashboard.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WF 2 -->
+        <div id="wf-2" class="wf-panel grid lg:grid-cols-5 gap-8">
+          <div class="lg:col-span-2">
+            <div class="mono text-xs text-spark mb-3">WORKFLOW · 02</div>
+            <h3 class="headline text-4xl mb-5">Bid estimates in 2–4 hours, not 2 weeks.</h3>
+            <p class="text-mute leading-relaxed mb-6">Drop a plan PDF into Forge. We extract scope, match it to your firm's historical cost data, and return a line-item draft estimate with confidence scoring on high-variance items — ready for your estimator to review and refine.</p>
+            <ul class="space-y-3 text-sm">
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Ingest</b> plan PDFs, spec sheets, or structured data inputs.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Match</b> against historical cost data stored per client.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Score</b> each line item by confidence — your estimator focuses where it matters.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Target turnaround:</b> 2–4 hours from upload to draft.</span></li>
+            </ul>
+          </div>
+          <div class="lg:col-span-3">
+            <div class="card overflow-hidden">
+              <div class="flex items-center justify-between px-5 py-3 border-b border-mute-line">
+                <span class="mono text-xs text-mute-dim">forge / bid-estimate · draft</span>
+                <span class="pill pill-info">3h 12m turnaround</span>
+              </div>
+              <div class="p-6">
+                <div class="mb-5">
+                  <div class="mono text-[11px] text-mute-dim mb-1">PROJECT</div>
+                  <div class="font-serif text-2xl">Westbrook Distribution Center</div>
+                  <div class="mono text-xs text-mute-dim mt-1">85,000 sq ft · concrete tilt-up · 14 dock doors</div>
+                </div>
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr class="text-mute-dim mono text-[11px] uppercase tracking-wider">
+                      <th class="text-left py-2 font-normal">Division</th>
+                      <th class="text-left py-2 font-normal">Item</th>
+                      <th class="text-right py-2 font-normal">Estimate</th>
+                      <th class="text-right py-2 font-normal">Confidence</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-mute-line">
+                    <tr><td class="py-2.5 text-mute-dim mono text-xs">03</td><td>Concrete — Tilt-up panels</td><td class="text-right">$842,400</td><td class="text-right"><span class="pill pill-live">96%</span></td></tr>
+                    <tr><td class="py-2.5 text-mute-dim mono text-xs">05</td><td>Structural steel — Joists</td><td class="text-right">$316,800</td><td class="text-right"><span class="pill pill-live">93%</span></td></tr>
+                    <tr><td class="py-2.5 text-mute-dim mono text-xs">07</td><td>Thermal & moisture</td><td class="text-right">$184,200</td><td class="text-right"><span class="pill pill-warn">71%</span></td></tr>
+                    <tr><td class="py-2.5 text-mute-dim mono text-xs">23</td><td>HVAC — Rooftop units</td><td class="text-right">$298,100</td><td class="text-right"><span class="pill pill-warn">68%</span></td></tr>
+                    <tr><td class="py-2.5 text-mute-dim mono text-xs">26</td><td>Electrical — Service + dist.</td><td class="text-right">$412,500</td><td class="text-right"><span class="pill pill-live">89%</span></td></tr>
+                    <tr><td class="py-2.5 text-mute-dim mono text-xs">32</td><td>Site work — Paving</td><td class="text-right">$226,000</td><td class="text-right"><span class="pill pill-risk">58%</span></td></tr>
+                  </tbody>
+                  <tfoot>
+                    <tr class="border-t border-mute-line">
+                      <td colspan="2" class="py-3 text-mute-dim">Estimated total</td>
+                      <td class="py-3 text-right text-xl headline text-spark">$2.28M</td>
+                      <td class="py-3 text-right"><span class="mono text-xs text-mute">± 8.4%</span></td>
+                    </tr>
+                  </tfoot>
+                </table>
+                <div class="mt-5 mono text-xs text-mute-dim">⚠ Low-confidence items (Thermal, HVAC, Paving) flagged for estimator review.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WF 3 -->
+        <div id="wf-3" class="wf-panel grid lg:grid-cols-5 gap-8">
+          <div class="lg:col-span-2">
+            <div class="mono text-xs text-spark mb-3">WORKFLOW · 03</div>
+            <h3 class="headline text-4xl mb-5">Never let a change order slip again.</h3>
+            <p class="text-mute leading-relaxed mb-6">Forge watches field notes, emails, and daily logs for language that signals scope change. It auto-drafts a formatted change order, tracks approval, and nudges the owner at day 5 and day 10 until you get a decision.</p>
+            <ul class="space-y-3 text-sm">
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Monitor</b> PM platform for scope-change signals.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Draft</b> a formatted CO document from the source inputs.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Track</b> approval status across the lifecycle.</span></li>
+              <li class="flex gap-3"><span class="text-spark mono">→</span><span><b class="text-white">Audit log</b> of every CO action — who, what, when.</span></li>
+            </ul>
+          </div>
+          <div class="lg:col-span-3">
+            <div class="card overflow-hidden">
+              <div class="flex items-center justify-between px-5 py-3 border-b border-mute-line">
+                <span class="mono text-xs text-mute-dim">forge / change-order #CO-2026-0042</span>
+                <span class="pill pill-warn">● Pending owner approval</span>
+              </div>
+              <div class="p-6">
+                <div class="mb-5">
+                  <div class="mono text-[11px] text-mute-dim mb-1">DETECTED FROM · Field note · 2026-05-22 11:14</div>
+                  <div class="text-sm text-mute leading-relaxed bg-white/[0.02] border-l-2 border-spark/40 pl-4 py-3 mb-5 italic">
+                    "Owner requested adding two skylights on the south elevation — Mike says this'll need additional structural review for the roof framing. Verbally approved on-site."
+                  </div>
+                </div>
+                <div class="space-y-2.5 text-sm">
+                  <div class="flex justify-between"><span class="text-mute">Project</span><span class="text-white">Hillcrest Office Tower</span></div>
+                  <div class="flex justify-between"><span class="text-mute">CO Number</span><span class="mono text-white">CO-2026-0042</span></div>
+                  <div class="flex justify-between"><span class="text-mute">Scope summary</span><span class="text-white">Add 2× skylights, south elevation</span></div>
+                  <div class="flex justify-between"><span class="text-mute">Estimated value</span><span class="mono text-white">$28,400</span></div>
+                  <div class="flex justify-between"><span class="text-mute">Drafted</span><span class="text-white">2026-05-22 11:18</span></div>
+                </div>
+
+                <div class="hr-line my-6"></div>
+                <div class="mono text-[11px] text-mute-dim mb-3">APPROVAL TIMELINE</div>
+                <div class="relative pl-6">
+                  <div class="absolute left-[7px] top-1 bottom-1 w-px bg-mute-line"></div>
+                  <div class="relative mb-4">
+                    <div class="absolute -left-6 top-1 w-3 h-3 rounded-full bg-spark"></div>
+                    <div class="text-sm text-white">Drafted &amp; sent to owner</div>
+                    <div class="mono text-xs text-mute-dim">Day 0 · 2026-05-22</div>
+                  </div>
+                  <div class="relative mb-4">
+                    <div class="absolute -left-6 top-1 w-3 h-3 rounded-full bg-yellow-400/80"></div>
+                    <div class="text-sm text-white">Reminder #1 sent</div>
+                    <div class="mono text-xs text-mute-dim">Day 5 · 2026-05-27</div>
+                  </div>
+                  <div class="relative mb-4">
+                    <div class="absolute -left-6 top-1 w-3 h-3 rounded-full bg-white/15 border border-mute-line"></div>
+                    <div class="text-sm text-mute">Reminder #2 scheduled</div>
+                    <div class="mono text-xs text-mute-dim">Day 10 · 2026-06-01</div>
+                  </div>
+                  <div class="relative">
+                    <div class="absolute -left-6 top-1 w-3 h-3 rounded-full bg-white/15 border border-mute-line"></div>
+                    <div class="text-sm text-mute">Escalate to PM if unanswered</div>
+                    <div class="mono text-xs text-mute-dim">Day 14 · 2026-06-05</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== DASHBOARD MOCK ====================== -->
+<section id="dashboard" class="relative py-24 border-t border-mute-line">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-6 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">06 / DASHBOARD</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+    </div>
+    <h2 class="headline text-4xl sm:text-6xl max-w-4xl reveal">Your firm's command center. <em>White-labeled.</em></h2>
+    <p class="mt-6 max-w-2xl text-mute reveal">A real, working dashboard — embedded below. Click through the views to see how Forge surfaces project status, bidding trends, change orders, and AI alerts.</p>
+
+    <div class="mt-12 card overflow-hidden reveal dash-chrome">
+      <!-- Dashboard chrome / browser bar -->
+      <div class="flex items-center gap-3 px-5 py-3 border-b border-mute-line bg-ink-900/60">
+        <div class="flex gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-red-500/60"></span>
+          <span class="w-3 h-3 rounded-full bg-yellow-500/60"></span>
+          <span class="w-3 h-3 rounded-full bg-green-500/60"></span>
+        </div>
+        <div class="flex-1 mx-4 px-3 py-1 rounded bg-ink-800 border border-mute-line mono text-xs text-mute-dim truncate">https://app.forge.io / your-firm / dashboard</div>
+        <span class="mono text-[10px] text-spark">● LIVE</span>
+      </div>
+
+      <!-- Dashboard layout -->
+      <div class="grid lg:grid-cols-[220px_1fr] min-h-[640px]">
+        <!-- Sidebar -->
+        <aside class="border-r border-mute-line bg-ink-900/40 p-5">
+          <div class="flex items-center gap-2 mb-8">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M3 8 L21 8 L18 14 L6 14 Z" stroke="#00BFFF" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M10 14 L10 20 M14 14 L14 20 M7 20 L17 20" stroke="#00BFFF" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span class="font-serif text-lg">Forge</span>
+            <span class="mono text-[9px] text-mute-dim ml-auto">YOUR FIRM</span>
+          </div>
+          <nav class="space-y-1 text-sm">
+            <button onclick="selectDash('overview')" data-dash="overview" class="dash-nav w-full text-left px-3 py-2 rounded flex items-center gap-2 hover:bg-white/5 transition">
+              <span class="text-mute-dim mono text-[11px]">01</span> Overview
+            </button>
+            <button onclick="selectDash('bidding')" data-dash="bidding" class="dash-nav w-full text-left px-3 py-2 rounded flex items-center gap-2 hover:bg-white/5 transition">
+              <span class="text-mute-dim mono text-[11px]">02</span> Bidding
+            </button>
+            <button onclick="selectDash('co')" data-dash="co" class="dash-nav w-full text-left px-3 py-2 rounded flex items-center gap-2 hover:bg-white/5 transition">
+              <span class="text-mute-dim mono text-[11px]">03</span> Change Orders
+            </button>
+            <button onclick="selectDash('reporting')" data-dash="reporting" class="dash-nav w-full text-left px-3 py-2 rounded flex items-center gap-2 hover:bg-white/5 transition">
+              <span class="text-mute-dim mono text-[11px]">04</span> Reporting
+            </button>
+            <button onclick="selectDash('alerts')" data-dash="alerts" class="dash-nav w-full text-left px-3 py-2 rounded flex items-center gap-2 hover:bg-white/5 transition">
+              <span class="text-mute-dim mono text-[11px]">05</span> AI Alerts
+              <span class="ml-auto pill pill-risk mono">3</span>
+            </button>
+          </nav>
+          <div class="mt-10 pt-6 border-t border-mute-line">
+            <div class="mono text-[10px] text-mute-dim mb-2">CONNECTED</div>
+            <div class="space-y-2 text-xs">
+              <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-green-400"></span><span class="text-mute">Procore</span></div>
+              <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-green-400"></span><span class="text-mute">Buildertrend</span></div>
+              <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-green-400"></span><span class="text-mute">Autodesk ACC</span></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main pane -->
+        <main class="p-6 sm:p-8">
+
+          <!-- OVERVIEW -->
+          <div class="dash-view active" data-view="overview">
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <div class="mono text-[11px] text-mute-dim mb-1">DASHBOARD</div>
+                <h3 class="font-serif text-3xl">Overview</h3>
+              </div>
+              <div class="flex gap-2">
+                <button class="mono text-xs px-3 py-1.5 rounded border border-mute-line text-mute hover:text-white transition">7D</button>
+                <button class="mono text-xs px-3 py-1.5 rounded border border-spark text-spark">30D</button>
+                <button class="mono text-xs px-3 py-1.5 rounded border border-mute-line text-mute hover:text-white transition">90D</button>
+              </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">ACTIVE PROJECTS</div>
+                <div class="headline text-3xl">12</div>
+                <div class="mono text-[11px] text-green-400 mt-1">+2 this month</div>
+              </div>
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">TOTAL PORTFOLIO VALUE</div>
+                <div class="headline text-3xl">$48.6<span class="text-mute text-lg">M</span></div>
+                <div class="mono text-[11px] text-mute mt-1">+$2.1M MoM</div>
+              </div>
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">OPEN CHANGE ORDERS</div>
+                <div class="headline text-3xl">7</div>
+                <div class="mono text-[11px] text-yellow-400 mt-1">2 over 10 days</div>
+              </div>
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">OPEN RFIS</div>
+                <div class="headline text-3xl">23</div>
+                <div class="mono text-[11px] text-red-400 mt-1">4 critical</div>
+              </div>
+            </div>
+
+            <!-- Project table -->
+            <div class="card overflow-hidden">
+              <div class="px-5 py-4 border-b border-mute-line flex items-center justify-between">
+                <div class="font-medium">Active projects</div>
+                <span class="mono text-xs text-mute-dim">12 of 12</span>
+              </div>
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-mute-dim mono text-[10px] uppercase tracking-wider border-b border-mute-line">
+                    <th class="text-left px-5 py-3 font-normal">Project</th>
+                    <th class="text-left py-3 font-normal">Status</th>
+                    <th class="text-right py-3 font-normal">Budget used</th>
+                    <th class="text-right py-3 font-normal">COs</th>
+                    <th class="text-right px-5 py-3 font-normal">RFIs</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-mute-line">
+                  <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-5 py-3"><div class="text-white">Hillcrest Office Tower</div><div class="mono text-[10px] text-mute-dim">Procore · GC</div></td>
+                    <td><span class="pill pill-risk">● At risk</span></td>
+                    <td class="text-right"><div class="flex items-center gap-2 justify-end"><div class="w-20 h-1 rounded bg-white/5"><div class="bar-fill h-full bg-red-400" style="width:113%;max-width:100%"></div></div><span class="mono text-xs">113%</span></div></td>
+                    <td class="text-right mono text-xs">3</td>
+                    <td class="px-5 text-right mono text-xs">5</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-5 py-3"><div class="text-white">Riverside Medical Phase II</div><div class="mono text-[10px] text-mute-dim">Procore · GC</div></td>
+                    <td><span class="pill pill-warn">● Watch</span></td>
+                    <td class="text-right"><div class="flex items-center gap-2 justify-end"><div class="w-20 h-1 rounded bg-white/5"><div class="bar-fill h-full bg-yellow-400" style="width:88%"></div></div><span class="mono text-xs">88%</span></div></td>
+                    <td class="text-right mono text-xs">1</td>
+                    <td class="px-5 text-right mono text-xs">8</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-5 py-3"><div class="text-white">Northgate Industrial Park</div><div class="mono text-[10px] text-mute-dim">ACC · CM</div></td>
+                    <td><span class="pill pill-live">● On plan</span></td>
+                    <td class="text-right"><div class="flex items-center gap-2 justify-end"><div class="w-20 h-1 rounded bg-white/5"><div class="bar-fill h-full bg-green-400" style="width:62%"></div></div><span class="mono text-xs">62%</span></div></td>
+                    <td class="text-right mono text-xs">2</td>
+                    <td class="px-5 text-right mono text-xs">4</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-5 py-3"><div class="text-white">Lakeshore Residences</div><div class="mono text-[10px] text-mute-dim">Buildertrend · GC</div></td>
+                    <td><span class="pill pill-live">● On plan</span></td>
+                    <td class="text-right"><div class="flex items-center gap-2 justify-end"><div class="w-20 h-1 rounded bg-white/5"><div class="bar-fill h-full bg-green-400" style="width:41%"></div></div><span class="mono text-xs">41%</span></div></td>
+                    <td class="text-right mono text-xs">0</td>
+                    <td class="px-5 text-right mono text-xs">2</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-5 py-3"><div class="text-white">Eastside Transit Hub</div><div class="mono text-[10px] text-mute-dim">ACC · CM</div></td>
+                    <td><span class="pill pill-live">● On plan</span></td>
+                    <td class="text-right"><div class="flex items-center gap-2 justify-end"><div class="w-20 h-1 rounded bg-white/5"><div class="bar-fill h-full bg-green-400" style="width:74%"></div></div><span class="mono text-xs">74%</span></div></td>
+                    <td class="text-right mono text-xs">1</td>
+                    <td class="px-5 text-right mono text-xs">3</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-5 py-3"><div class="text-white">Park Ave Mixed-Use</div><div class="mono text-[10px] text-mute-dim">Procore · GC</div></td>
+                    <td><span class="pill pill-warn">● Watch</span></td>
+                    <td class="text-right"><div class="flex items-center gap-2 justify-end"><div class="w-20 h-1 rounded bg-white/5"><div class="bar-fill h-full bg-yellow-400" style="width:96%"></div></div><span class="mono text-xs">96%</span></div></td>
+                    <td class="text-right mono text-xs">0</td>
+                    <td class="px-5 text-right mono text-xs">1</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- BIDDING -->
+          <div class="dash-view" data-view="bidding">
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <div class="mono text-[11px] text-mute-dim mb-1">DASHBOARD</div>
+                <h3 class="font-serif text-3xl">Bidding performance</h3>
+              </div>
+              <span class="mono text-xs text-mute">Q1–Q2 2026</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-8">
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">WIN RATE</div>
+                <div class="headline text-3xl text-spark">34%</div>
+                <div class="mono text-[11px] text-green-400 mt-1">+6 pts vs. last Q</div>
+              </div>
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">MARGIN ACCURACY</div>
+                <div class="headline text-3xl">±4.2<span class="text-mute text-lg">%</span></div>
+                <div class="mono text-[11px] text-green-400 mt-1">improving</div>
+              </div>
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">BIDS SUBMITTED</div>
+                <div class="headline text-3xl">28</div>
+                <div class="mono text-[11px] text-mute mt-1">9 outstanding</div>
+              </div>
+            </div>
+            <!-- Win rate trend -->
+            <div class="card p-6">
+              <div class="flex items-center justify-between mb-5">
+                <div class="font-medium">Win rate trend · 12 months</div>
+                <span class="mono text-xs text-spark">+9% YoY</span>
+              </div>
+              <svg viewBox="0 0 700 180" class="w-full">
+                <defs>
+                  <linearGradient id="winGrad" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#00BFFF" stop-opacity="0.4"/>
+                    <stop offset="100%" stop-color="#00BFFF" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <g stroke="rgba(255,255,255,0.05)" stroke-width="1">
+                  <line x1="40" y1="30" x2="680" y2="30"/>
+                  <line x1="40" y1="80" x2="680" y2="80"/>
+                  <line x1="40" y1="130" x2="680" y2="130"/>
+                </g>
+                <g fill="#5a5d63" font-family="JetBrains Mono" font-size="9">
+                  <text x="0" y="34">40%</text>
+                  <text x="0" y="84">30%</text>
+                  <text x="0" y="134">20%</text>
+                </g>
+                <path d="M40,110 L100,108 L160,100 L220,92 L280,98 L340,80 L400,72 L460,68 L520,62 L580,58 L640,50 L680,46"
+                      stroke="#00BFFF" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <path d="M40,110 L100,108 L160,100 L220,92 L280,98 L340,80 L400,72 L460,68 L520,62 L580,58 L640,50 L680,46 L680,150 L40,150 Z"
+                      fill="url(#winGrad)"/>
+                <g fill="#00BFFF">
+                  <circle cx="100" cy="108" r="2.5"/>
+                  <circle cx="220" cy="92" r="2.5"/>
+                  <circle cx="340" cy="80" r="2.5"/>
+                  <circle cx="460" cy="68" r="2.5"/>
+                  <circle cx="580" cy="58" r="2.5"/>
+                  <circle cx="680" cy="46" r="3.5" stroke="#0a0a0b" stroke-width="2"/>
+                </g>
+                <g fill="#5a5d63" font-family="JetBrains Mono" font-size="9" text-anchor="middle">
+                  <text x="100" y="170">Jun</text>
+                  <text x="220" y="170">Aug</text>
+                  <text x="340" y="170">Oct</text>
+                  <text x="460" y="170">Dec</text>
+                  <text x="580" y="170">Feb</text>
+                  <text x="680" y="170">May</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- CHANGE ORDERS -->
+          <div class="dash-view" data-view="co">
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <div class="mono text-[11px] text-mute-dim mb-1">DASHBOARD</div>
+                <h3 class="font-serif text-3xl">Change orders</h3>
+              </div>
+              <button class="mono text-xs px-3 py-1.5 rounded border border-spark text-spark">+ New CO</button>
+            </div>
+            <div class="card overflow-hidden">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-mute-dim mono text-[10px] uppercase tracking-wider border-b border-mute-line">
+                    <th class="text-left px-5 py-3 font-normal">CO #</th>
+                    <th class="text-left py-3 font-normal">Project</th>
+                    <th class="text-left py-3 font-normal">Status</th>
+                    <th class="text-right py-3 font-normal">Value</th>
+                    <th class="text-right px-5 py-3 font-normal">Days open</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-mute-line">
+                  <tr class="hover:bg-white/[0.02]"><td class="px-5 py-3 mono text-xs">CO-2026-0042</td><td>Hillcrest Office</td><td><span class="pill pill-warn">Pending owner</span></td><td class="text-right mono">$28,400</td><td class="px-5 text-right mono text-yellow-400">5</td></tr>
+                  <tr class="hover:bg-white/[0.02]"><td class="px-5 py-3 mono text-xs">CO-2026-0041</td><td>Riverside Medical</td><td><span class="pill pill-live">Approved</span></td><td class="text-right mono">$74,200</td><td class="px-5 text-right mono">—</td></tr>
+                  <tr class="hover:bg-white/[0.02]"><td class="px-5 py-3 mono text-xs">CO-2026-0040</td><td>Northgate Park</td><td><span class="pill pill-warn">Pending GC</span></td><td class="text-right mono">$12,600</td><td class="px-5 text-right mono">2</td></tr>
+                  <tr class="hover:bg-white/[0.02]"><td class="px-5 py-3 mono text-xs">CO-2026-0039</td><td>Park Ave Mixed-Use</td><td><span class="pill pill-risk">Stalled · 14d</span></td><td class="text-right mono">$96,800</td><td class="px-5 text-right mono text-red-400">14</td></tr>
+                  <tr class="hover:bg-white/[0.02]"><td class="px-5 py-3 mono text-xs">CO-2026-0038</td><td>Lakeshore Residences</td><td><span class="pill pill-live">Approved</span></td><td class="text-right mono">$8,400</td><td class="px-5 text-right mono">—</td></tr>
+                  <tr class="hover:bg-white/[0.02]"><td class="px-5 py-3 mono text-xs">CO-2026-0037</td><td>Eastside Transit</td><td><span class="pill pill-risk">Stalled · 12d</span></td><td class="text-right mono">$42,100</td><td class="px-5 text-right mono text-red-400">12</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- REPORTING -->
+          <div class="dash-view" data-view="reporting">
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <div class="mono text-[11px] text-mute-dim mb-1">DASHBOARD</div>
+                <h3 class="font-serif text-3xl">Reporting</h3>
+              </div>
+              <span class="mono text-xs text-spark">● Next run: Mon 7:00 AM</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-8">
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">REPORTS GENERATED</div>
+                <div class="headline text-3xl">142</div>
+                <div class="mono text-[11px] text-mute mt-1">last 90 days</div>
+              </div>
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">HOURS SAVED</div>
+                <div class="headline text-3xl text-spark">468</div>
+                <div class="mono text-[11px] text-mute mt-1">vs. manual baseline</div>
+              </div>
+              <div class="card p-4">
+                <div class="mono text-[10px] text-mute-dim mb-2">CLIENT SATISFACTION</div>
+                <div class="headline text-3xl">4.7<span class="text-mute text-lg">/5</span></div>
+                <div class="mono text-[11px] text-mute mt-1">22 ratings</div>
+              </div>
+            </div>
+            <div class="card overflow-hidden">
+              <div class="px-5 py-4 border-b border-mute-line font-medium">Recent reports</div>
+              <ul class="divide-y divide-mute-line">
+                <li class="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02]">
+                  <div><div class="text-sm">Weekly portfolio status — Week 22</div><div class="mono text-[11px] text-mute-dim">Mon 2026-05-25 · 07:00 AM</div></div>
+                  <span class="pill pill-live">Delivered</span>
+                </li>
+                <li class="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02]">
+                  <div><div class="text-sm">Hillcrest variance deep-dive</div><div class="mono text-[11px] text-mute-dim">Sat 2026-05-23 · 09:14 AM</div></div>
+                  <span class="pill pill-live">Delivered</span>
+                </li>
+                <li class="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02]">
+                  <div><div class="text-sm">Westbrook DC — bid estimate draft</div><div class="mono text-[11px] text-mute-dim">Thu 2026-05-21 · 03:38 PM</div></div>
+                  <span class="pill pill-live">Delivered</span>
+                </li>
+                <li class="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02]">
+                  <div><div class="text-sm">Weekly portfolio status — Week 21</div><div class="mono text-[11px] text-mute-dim">Mon 2026-05-18 · 07:00 AM</div></div>
+                  <span class="pill pill-live">Delivered</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- AI ALERTS -->
+          <div class="dash-view" data-view="alerts">
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <div class="mono text-[11px] text-mute-dim mb-1">DASHBOARD</div>
+                <h3 class="font-serif text-3xl">AI alerts</h3>
+              </div>
+              <span class="mono text-xs text-mute">Sorted by priority</span>
+            </div>
+            <div class="space-y-3">
+              <div class="card p-5 border-l-2 border-red-400">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="pill pill-risk">● Critical</span>
+                  <span class="mono text-[11px] text-mute-dim">3h ago</span>
+                </div>
+                <div class="font-medium mb-1">Hillcrest Office — budget variance exceeded 10% threshold</div>
+                <p class="text-sm text-mute leading-relaxed">Structural steel line item is now <b class="text-white">+13.2%</b> over forecast. Source: Procore cost report, daily sync 2026-05-25 14:08. <a href="#" class="text-spark hover:underline">Open detail →</a></p>
+              </div>
+              <div class="card p-5 border-l-2 border-red-400">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="pill pill-risk">● Critical</span>
+                  <span class="mono text-[11px] text-mute-dim">6h ago</span>
+                </div>
+                <div class="font-medium mb-1">CO-2026-0039 stalled in approval &gt; 14 days</div>
+                <p class="text-sm text-mute leading-relaxed">Park Ave Mixed-Use change order pending owner sign-off since 2026-05-11. Auto-reminder #3 escalated to PM. <a href="#" class="text-spark hover:underline">Open detail →</a></p>
+              </div>
+              <div class="card p-5 border-l-2 border-yellow-400">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="pill pill-warn">● Watch</span>
+                  <span class="mono text-[11px] text-mute-dim">1d ago</span>
+                </div>
+                <div class="font-medium mb-1">Riverside Medical — schedule slip detected</div>
+                <p class="text-sm text-mute leading-relaxed">Critical path item "MEP rough-in" now trailing by 6 working days. Likely impact on substantial completion. <a href="#" class="text-spark hover:underline">Open detail →</a></p>
+              </div>
+              <div class="card p-5 border-l-2 border-mute">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="pill pill-info">● Informational</span>
+                  <span class="mono text-[11px] text-mute-dim">2d ago</span>
+                </div>
+                <div class="font-medium mb-1">New RFI cluster on Eastside Transit — 4 RFIs in 24h</div>
+                <p class="text-sm text-mute leading-relaxed">Possible scope ambiguity in the curtainwall package. Consider proactive design review meeting. <a href="#" class="text-spark hover:underline">Open detail →</a></p>
+              </div>
+            </div>
+          </div>
+
+        </main>
+      </div>
+    </div>
+
+    <div class="mt-6 text-center mono text-xs text-mute-dim reveal">
+      ↑ Click the left nav to switch views. All data is illustrative.
+    </div>
+  </div>
+</section>
+
+<!-- ====================== SECURITY ====================== -->
+<section id="security" class="relative py-24 border-t border-mute-line grid-bg">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-6 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">07 / SECURITY</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+    </div>
+    <h2 class="headline text-4xl sm:text-6xl max-w-3xl reveal">Built for the firms <em>who can't afford a leak.</em></h2>
+    <p class="mt-6 max-w-2xl text-mute reveal">Every line of client data is isolated, encrypted, audited, and recoverable. Designed from day one to satisfy enterprise procurement reviews.</p>
+
+    <div class="mt-16 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="card p-6 reveal glow-hover">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="mb-4"><path d="M12 2 L20 6 V12 C20 17 16 21 12 22 C8 21 4 17 4 12 V6 Z" stroke="#00BFFF" stroke-width="1.6"/></svg>
+        <div class="font-serif text-xl mb-2">SOC 2 readiness</div>
+        <p class="text-sm text-mute leading-relaxed">Hosted on SOC 2-inherited infrastructure (AWS). Type I audit targeted Q4 2026; Type II to follow. Full controls documentation available under NDA.</p>
+      </div>
+      <div class="card p-6 reveal glow-hover">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="mb-4"><rect x="4" y="4" width="7" height="7" stroke="#00BFFF" stroke-width="1.6"/><rect x="13" y="4" width="7" height="7" stroke="#00BFFF" stroke-width="1.6"/><rect x="4" y="13" width="7" height="7" stroke="#00BFFF" stroke-width="1.6"/><rect x="13" y="13" width="7" height="7" stroke="#00BFFF" stroke-width="1.6"/></svg>
+        <div class="font-serif text-xl mb-2">Tenant isolation</div>
+        <p class="text-sm text-mute leading-relaxed">Each client gets a dedicated schema and KMS encryption key. Zero co-mingling. A breach of one tenant cannot decrypt another.</p>
+      </div>
+      <div class="card p-6 reveal glow-hover">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="mb-4"><path d="M6 11 V8 a6 6 0 0 1 12 0 V11" stroke="#00BFFF" stroke-width="1.6"/><rect x="4" y="11" width="16" height="10" stroke="#00BFFF" stroke-width="1.6"/></svg>
+        <div class="font-serif text-xl mb-2">Encryption</div>
+        <p class="text-sm text-mute leading-relaxed">TLS 1.2+ in transit, AES-256 at rest. Per-tenant customer-master-keys. Secrets stored in AWS Secrets Manager, never in code.</p>
+      </div>
+      <div class="card p-6 reveal glow-hover">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="mb-4"><path d="M4 12 H10 L12 6 L14 18 L16 12 H20" stroke="#00BFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="font-serif text-xl mb-2">Access logging</div>
+        <p class="text-sm text-mute leading-relaxed">Every read, write, and admin action is logged with user, timestamp, and request context. Exportable for audit on demand.</p>
+      </div>
+      <div class="card p-6 reveal glow-hover">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="mb-4"><path d="M3 7 H17 L21 11 V17 H3 Z" stroke="#00BFFF" stroke-width="1.6"/><circle cx="8" cy="17" r="2" stroke="#00BFFF" stroke-width="1.6"/><circle cx="17" cy="17" r="2" stroke="#00BFFF" stroke-width="1.6"/></svg>
+        <div class="font-serif text-xl mb-2">Bring-your-own-cloud</div>
+        <p class="text-sm text-mute leading-relaxed">Enterprise tier: we deploy the full Forge stack inside your AWS, Azure, or GCP account. Your data never leaves your perimeter.</p>
+      </div>
+      <div class="card p-6 reveal glow-hover">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="mb-4"><circle cx="12" cy="12" r="9" stroke="#00BFFF" stroke-width="1.6"/><path d="M12 7 V13 L16 15" stroke="#00BFFF" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <div class="font-serif text-xl mb-2">72-hour breach response</div>
+        <p class="text-sm text-mute leading-relaxed">Contracted incident response window. Customer notification within 72 hours of confirmed security event, with a full post-mortem to follow.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== ONBOARDING TIMELINE ====================== -->
+<section id="onboarding" class="relative py-24 border-t border-mute-line">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex items-center gap-3 mb-6 reveal">
+      <span class="mono text-[11px] text-spark tracking-widest">08 / ONBOARDING</span>
+      <span class="h-px w-12 bg-spark/40"></span>
+    </div>
+    <h2 class="headline text-4xl sm:text-6xl max-w-3xl reveal">From contract to <em>first report — 5 days.</em></h2>
+    <p class="mt-6 max-w-2xl text-mute reveal">A scripted onboarding flow gets your firm live in a working week. After that, Forge runs itself.</p>
+
+    <div class="mt-16 reveal">
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-0 relative">
+        <!-- timeline line -->
+        <div class="absolute hidden md:block top-5 left-[10%] right-[10%] h-px bg-mute-line"></div>
+
+        <div class="relative text-center px-4">
+          <div class="relative mx-auto w-10 h-10 rounded-full bg-spark text-ink-950 flex items-center justify-center font-bold mb-4">1</div>
+          <div class="mono text-xs text-spark mb-1">DAY 1</div>
+          <div class="text-sm text-white mb-1">Kickoff</div>
+          <p class="text-xs text-mute leading-relaxed">Credentials, brand assets, recipients list, report cadence.</p>
+        </div>
+        <div class="relative text-center px-4">
+          <div class="relative mx-auto w-10 h-10 rounded-full bg-spark/80 text-ink-950 flex items-center justify-center font-bold mb-4">2</div>
+          <div class="mono text-xs text-spark mb-1">DAY 2</div>
+          <div class="text-sm text-white mb-1">Integration</div>
+          <p class="text-xs text-mute leading-relaxed">Connect Procore / Buildertrend / ACC. Test data pull.</p>
+        </div>
+        <div class="relative text-center px-4">
+          <div class="relative mx-auto w-10 h-10 rounded-full bg-spark/70 text-ink-950 flex items-center justify-center font-bold mb-4">3</div>
+          <div class="mono text-xs text-spark mb-1">DAY 3</div>
+          <div class="text-sm text-white mb-1">Tuning</div>
+          <p class="text-xs text-mute leading-relaxed">Workflow templates configured. Variance thresholds set.</p>
+        </div>
+        <div class="relative text-center px-4">
+          <div class="relative mx-auto w-10 h-10 rounded-full bg-spark/60 text-ink-950 flex items-center justify-center font-bold mb-4">4</div>
+          <div class="mono text-xs text-spark mb-1">DAY 4</div>
+          <div class="text-sm text-white mb-1">Dry run</div>
+          <p class="text-xs text-mute leading-relaxed">First report drafted, reviewed with your team, refined.</p>
+        </div>
+        <div class="relative text-center px-4">
+          <div class="relative mx-auto w-10 h-10 rounded-full bg-spark/50 text-ink-950 flex items-center justify-center font-bold mb-4">5</div>
+          <div class="mono text-xs text-spark mb-1">DAY 5</div>
+          <div class="text-sm text-white mb-1">Live</div>
+          <p class="text-xs text-mute leading-relaxed">First scheduled report delivered. Dashboard handed off.</p>
+        </div>
+      </div>
+
+      <div class="mt-14 card p-8 max-w-3xl mx-auto text-center">
+        <div class="mono text-xs text-spark mb-3">ONGOING · SLA</div>
+        <div class="grid sm:grid-cols-3 gap-6">
+          <div>
+            <div class="headline text-4xl text-white">99.5<span class="text-mute text-2xl">%</span></div>
+            <div class="mono text-xs text-mute mt-1">uptime target</div>
+          </div>
+          <div>
+            <div class="headline text-4xl text-white">24<span class="text-mute text-2xl">h</span></div>
+            <div class="mono text-xs text-mute mt-1">critical fix SLA</div>
+          </div>
+          <div>
+            <div class="headline text-4xl text-white">72<span class="text-mute text-2xl">h</span></div>
+            <div class="mono text-xs text-mute mt-1">breach notification</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== FOOTER ====================== -->
+<footer class="border-t border-mute-line py-16 mt-12">
+  <div class="max-w-7xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-mute-dim mono">
+    <div class="flex items-center gap-2">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <path d="M3 8 L21 8 L18 14 L6 14 Z" stroke="#00BFFF" stroke-width="1.6" stroke-linejoin="round"/>
+      </svg>
+      <span>Forge · v0.1 preview · 2026</span>
+    </div>
+    <div class="flex items-center gap-6">
+      <a href="#top" class="hover:text-white">Top</a>
+      <span class="text-mute">Built by <span class="text-white">Ephraim Dykstra</span></span>
+    </div>
+  </div>
+</footer>
+
+<!-- ====================== JS ====================== -->
+<script>
+  // Workflow tab switcher
+  function selectWorkflow(n) {
+    document.querySelectorAll('.wf-panel').forEach(el => el.classList.remove('active'));
+    document.getElementById('wf-' + n).classList.add('active');
+    document.querySelectorAll('[role="tab"]').forEach((b, i) => b.setAttribute('aria-selected', String(i + 1 === n)));
+    moveTabIndicator();
+  }
+  function moveTabIndicator() {
+    const active = document.querySelector('[role="tab"][aria-selected="true"]');
+    const ind = document.getElementById('tab-ind');
+    if (!active || !ind) return;
+    ind.style.width = active.offsetWidth + 'px';
+    ind.style.transform = `translateX(${active.offsetLeft}px)`;
+  }
+  window.addEventListener('load', moveTabIndicator);
+  window.addEventListener('resize', moveTabIndicator);
+
+  // Dashboard view switcher
+  function selectDash(key) {
+    document.querySelectorAll('.dash-view').forEach(el => el.classList.remove('active'));
+    document.querySelector(`.dash-view[data-view="${key}"]`).classList.add('active');
+    document.querySelectorAll('.dash-nav').forEach(b => {
+      const active = b.dataset.dash === key;
+      b.style.background = active ? 'rgba(0,191,255,0.08)' : '';
+      b.style.color = active ? '#00BFFF' : '';
+    });
+  }
+  // Highlight overview as default
+  document.addEventListener('DOMContentLoaded', () => selectDash('overview'));
+
+  // Reveal-on-scroll
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  // Counter animation (problem section)
+  const counters = document.querySelectorAll('[data-count]');
+  const counterIO = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      const target = parseInt(e.target.dataset.count, 10);
+      const start = performance.now();
+      const dur = 900;
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / dur);
+        e.target.textContent = Math.round(target * (0.2 + 0.8 * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) requestAnimationFrame(tick);
+        else e.target.textContent = target;
+      };
+      requestAnimationFrame(tick);
+      counterIO.unobserve(e.target);
+    });
+  }, { threshold: 0.4 });
+  counters.forEach(c => counterIO.observe(c));
+</script>
+
+</body>
+</html>
